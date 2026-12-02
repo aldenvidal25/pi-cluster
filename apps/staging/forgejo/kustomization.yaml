@@ -3,5 +3,6 @@ kind: Kustomization
 namespace: forgejo
 resources:
   - ../../base/forgejo
+  - ingress.yaml
 patches:
   - path: node-patch.yaml

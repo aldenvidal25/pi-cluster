@@ -37,10 +37,6 @@ spec:
               value: "2222"
             - name: FORGEJO__server__SSH_LISTEN_PORT
               value: "2222"
-            - name: FORGEJO__server__PER_WRITE_TIMEOUT
-              value: "-1"
-            - name: FORGEJO__server__PER_WRITE_PER_KB_TIMEOUT
-              value: "-1"
             - name: FORGEJO__security__INSTALL_LOCK
               value: "true"
             - name: FORGEJO__actions__ENABLED

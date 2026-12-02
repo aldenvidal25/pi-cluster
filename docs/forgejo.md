@@ -4,9 +4,9 @@ Notes for the manifests in `apps/base/forgejo` and `apps/staging/forgejo`, and t
 
 ## Architecture
 
-- **pi-cluster** (control plane `avraham-server`, worker `metuselah-worker`) runs the Forgejo server.
-- **arch-cluster** (single node `archd3n`) runs the Forgejo Actions runner. The runner polls Forgejo over HTTP on port 3000, so the two clusters don't need to be joined.
-- Git over SSH goes to port 2222.
+- **pi-cluster** (control plane `avraham-server`, worker `metuselah-worker`) runs the Forgejo server at `http://git.aldenvidal.com`.
+- **arch-cluster** (single node `archd3n`) runs the Forgejo Actions runner. The runner polls `http://git.aldenvidal.com/`, so the two clusters don't need to be joined.
+- Git goes over HTTP with a Forgejo access token. SSH (port 2222) is reachable only inside the cluster for now; see "Exposure".
 - Based on Mischa van den Burg's Forgejo server gist, adapted for a basic k3s setup (see "Differences from the reference gist").
 
 ## Disabled apps
@@ -28,20 +28,23 @@ Flux prunes resources that leave the kustomization. Disabling an app therefore d
   kubectl -n forgejo exec deploy/forgejo -- forgejo admin user create --admin --username <user> --email <email> --random-password
   ```
 
-- **`PER_WRITE_TIMEOUT` and `PER_WRITE_PER_KB_TIMEOUT` set to `-1`**: no per-write timeout, so large pushes over slow links don't fail.
 - **`DISABLE_REGISTRATION: "true"`**: accounts are created by the admin only.
 - **Probes**: readiness and liveness both use `/api/healthz`.
 - **Container security context**: non-root uid 1000, no privilege escalation, all capabilities dropped, `RuntimeDefault` seccomp profile.
 
 ### `apps/base/forgejo/service.yaml`
 
-- **`type: LoadBalancer`**: k3s ServiceLB listens on every node IP, so ports 3000 and 2222 are also reachable on `avraham-server`.
+- **ClusterIP**: pi-cluster has no ServiceLB, and apps are exposed through Traefik, the same convention as arch-cluster.
+
+### `apps/staging/forgejo/ingress.yaml`
+
+- **Traefik Ingress for `git.aldenvidal.com`** pointing to `forgejo:3000`. Traefik runs as a DaemonSet with host ports 80 and 443 on both nodes.
 
 ### `apps/staging/forgejo/node-patch.yaml`
 
 - **`nodeSelector: storage: ssd`**: pins Forgejo to `metuselah-worker`, the same way the other apps were pinned.
 - **Tolerations for `unreachable` and `not-ready` without `tolerationSeconds`**: Methuselah is powered off often. The pod stays bound to it instead of being evicted, and resumes when the node boots. The local-path volume lives on Methuselah anyway.
-- **`DOMAIN`, `SSH_DOMAIN` and `ROOT_URL` set to `192.168.1.12`**: that is `avraham-server`, which is always on, and ServiceLB exposes the ports there too.
+- **`DOMAIN`, `SSH_DOMAIN` and `ROOT_URL` set to `git.aldenvidal.com`**: the name the Traefik Ingress serves.
 - **Resources: 100m CPU and 256Mi memory requested, 1Gi memory limit**: Methuselah has 4 GB of RAM.
 
 ## Grafana admin credentials
@@ -57,14 +60,25 @@ The old default password is still in git history, which is why it was changed. G
 | CloudNativePG Postgres | SQLite | Simpler; Methuselah has 4 GB of RAM |
 | 512Mi request, 2Gi limit | 256Mi request, 1Gi limit | Same |
 | Longhorn (config) + Synology NFS (data) | One local-path volume | Basic k3s, no shared storage |
-| Ingress, TLS, external-dns, separate SSH service | One ServiceLB service on the LAN IP | Lab only, no public DNS |
+| Ingress, TLS, external-dns, separate SSH service | Traefik Ingress on the LAN, plain HTTP, no SSH exposure yet | Lab only; follows the repo's Traefik convention |
 | ExternalSecret from Azure Key Vault | No secret needed | SQLite has no database credentials |
 | CiliumNetworkPolicy | None | pi-cluster does not run Cilium |
 | `USER_UID` / `USER_GID` env vars | Omitted | The rootless image does not use them |
+
+## Exposure
+
+- **DNS**: `git.aldenvidal.com` needs an A record pointing to `192.168.1.12`: in Cloudflare as DNS only (not proxied), or a local DNS or hosts entry. Without it, neither browsers nor the runner can reach Forgejo.
+- **SSH (not set up)**: add an `ssh` entrypoint on host port 2222 to the Traefik HelmRelease in `infrastructure/controllers/base/traefik`, plus an `IngressRouteTCP` pointing to `forgejo:2222`.
+- **Remote access (not set up)**: a cloudflared tunnel, like the other apps, with Cloudflare Access in front.
+
+## Version notes
+
+- Forgejo 17 rejects `PER_WRITE_TIMEOUT: "-1"` with `missing unit in duration`, a value the reference gist used on v13. Those settings were removed, so the defaults apply.
 
 ## Deploy checklist
 
 1. Power on Methuselah before pushing. The removed apps' volumes can only be cleaned up on that node, and while it's off they hang in Terminating.
 2. Push. Flux applies the change.
-3. Wait for `kubectl -n forgejo get pods` to show Ready, then create the admin user with the command above.
-4. In Forgejo, create a runner (Site Administration > Actions > Runners; menu path not verified for v17). Copy the UUID into the arch-cluster runner ConfigMap. Put the token in a SOPS secret in arch-cluster, and never paste it into chat or logs.
+3. Create the DNS record above.
+4. Wait for `kubectl -n forgejo get pods` to show Ready, then create the admin user with the command above.
+5. In Forgejo, create a runner (Site Administration > Actions > Runners; menu path not verified for v17). Copy the UUID into the arch-cluster runner ConfigMap. Put the token in a SOPS secret in arch-cluster, and never paste it into chat or logs.

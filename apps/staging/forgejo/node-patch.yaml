@@ -18,11 +18,11 @@ spec:
         - name: forgejo
           env:
             - name: FORGEJO__server__DOMAIN
-              value: "192.168.1.12"
+              value: git.aldenvidal.com
             - name: FORGEJO__server__SSH_DOMAIN
-              value: "192.168.1.12"
+              value: git.aldenvidal.com
             - name: FORGEJO__server__ROOT_URL
-              value: "http://192.168.1.12:3000/"
+              value: http://git.aldenvidal.com/
           resources:
             requests:
               cpu: 100m
