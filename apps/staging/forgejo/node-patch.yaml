@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forgejo
+spec:
+  template:
+    spec:
+      nodeSelector:
+        storage: ssd
+      tolerations:
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+      containers:
+        - name: forgejo
+          env:
+            - name: FORGEJO__server__DOMAIN
+              value: "192.168.1.12"
+            - name: FORGEJO__server__SSH_DOMAIN
+              value: "192.168.1.12"
+            - name: FORGEJO__server__ROOT_URL
+              value: "http://192.168.1.12:3000/"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
