@@ -73,7 +73,7 @@ The old default password is still in git history, which is why it was changed. G
 
 ## Version notes
 
-- Forgejo 17 rejects `PER_WRITE_TIMEOUT: "-1"` with `missing unit in duration`, a value the reference gist used on v13. Those settings were removed, so the defaults apply.
+- Forgejo 17 rejects `PER_WRITE_TIMEOUT: "-1"` with `missing unit in duration`, a value the reference gist used on v13. The first start had already written `-1` into `app.ini` on the volume, so removing the env vars was not enough. They are now set explicitly to Forgejo's defaults (`30s` and `10s`), which overwrites the bad values in `app.ini` on every start.
 
 ## Deploy checklist
 
