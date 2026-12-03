@@ -18,7 +18,7 @@ spec:
         fsGroup: 1000
       initContainers:
         - name: fix-permissions
-          image: busybox:1.37
+          image: busybox:1.38
           command: ["sh", "-c", "mkdir -p /vol/data /vol/config && chown -R 1000:1000 /vol/data /vol/config"]
           securityContext:
             runAsUser: 0
