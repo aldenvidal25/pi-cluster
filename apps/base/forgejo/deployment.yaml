@@ -27,7 +27,7 @@ spec:
               mountPath: /vol
       containers:
         - name: forgejo
-          image: data.forgejo.org/forgejo/forgejo:17.0.2-rootless
+          image: data.forgejo.org/forgejo/forgejo:17.0.3-rootless
           env:
             - name: FORGEJO__database__DB_TYPE
               value: sqlite3
